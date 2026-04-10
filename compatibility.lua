@@ -104,6 +104,23 @@ function ms.database.valid()
     return ms.database.stored_version() ~= 0
 end
 
+-- Classifies unversioned database state to distinguish a truly new world
+-- from legacy/corrupt storage containing keys without a version marker.
+-- Returns:
+--  - "initialized" when shepherd_db_version is set
+--  - "new_world" when storage is fully empty
+--  - "legacy_or_corrupt" when storage has keys but no version marker
+function ms.database.bootstrap_state()
+    if ms.database.stored_version() ~= 0 then
+        return "initialized"
+    end
+    local keys = mod_storage:get_keys()
+    if #keys == 0 then
+        return "new_world"
+    end
+    return "legacy_or_corrupt"
+end
+
 -- Checks if the database is too new for this version of the shepherd.
 -- Returns true if stored version is higher than supported version.
 function ms.database.too_new()
@@ -288,19 +305,34 @@ function ms.database.purge_for_migration()
     return ms.database.purge("migration")
 end
 
--- Initializes a fresh database. This should only be called for new worlds
--- or when mod storage is empty. Sets version and chunksize.
+-- Initializes shepherd database metadata during bootstrap state handling.
+-- Behavior:
+--   * new_world          -> runs initialize purge once, then stores version/chunksize
+--   * legacy_or_corrupt  -> runs migration purge once, then stores version/chunksize
+--   * initialized        -> no-op (function exits via ms.database.valid() guard)
 function ms.database.initialize()
-    if not ms.database.valid() then
-        -- Only purge if we're really starting fresh (version is 0)
-        if ms.database.stored_version() == 0 then
-            ms.database.purge("initialize")
-        end
-        ms.database.update_version()
-        ms.database.update_chunksize()
-        core.log("action", "Mapchunk Shepherd: Database initialized with version "..
-                     ms.database.version().." and chunksize "..sizes.mapchunk.in_mapblocks..".")
+    if ms.database.valid() then
+        return
     end
+    local bootstrap_state = ms.database.bootstrap_state()
+    local purge_state = ms.database.get_purge_state()
+
+    -- Only purge once for unversioned databases.
+    if purge_state.seq == 0 then
+        if bootstrap_state == "new_world" then
+            ms.database.purge("initialize")
+        elseif bootstrap_state == "legacy_or_corrupt" then
+            core.log("warning",
+                     "Mapchunk Shepherd: Unversioned database contains keys. "..
+                     "This may indicate corrupted storage or an upgrade from a very old version. "..
+                     "Shepherd mod-storage data will be purged and rebuilt via migration purge.")
+            ms.database.purge_for_migration()
+        end
+    end
+    ms.database.update_version()
+    ms.database.update_chunksize()
+    core.log("action", "Mapchunk Shepherd: Database initialized with version "..
+                 ms.database.version().." and chunksize "..sizes.mapchunk.in_mapblocks..".")
 end
 
 -- Returns the chunksize stored in mod storage.
@@ -388,9 +420,10 @@ function ms.ensure_compatibility()
         -- This only applies to databases with version < 1 and stored_chunksize of 80
         if stored_chunksize == 80 and stored_version < 1 then
             core.log("action", "Mapchunk Shepherd: Detected legacy chunksize format (80 nodes).")
-            core.log("action", "Mapchunk Shepherd: Migrating to new format with chunksize "..
+            core.log("warning", "Mapchunk Shepherd: Legacy format migration requires purge to keep data consistent.")
+            core.log("action", "Mapchunk Shepherd: Purging database and migrating to new format with chunksize "..
                          sizes.mapchunk.in_mapblocks.." mapblocks.")
-            ms.database.update_chunksize()
+            ms.database.purge_for_migration()
             -- Continue with normal initialization/conversion flow
         else
             -- Regular chunksize change error
@@ -419,7 +452,7 @@ function ms.ensure_compatibility()
             return false
         end
     end
-    
+
     core.log("action", "Mapchunk Shepherd: Database compatibility check passed.")
     core.log("action", "Mapchunk Shepherd: Using database version "..ms.database.version()..
                  " with chunksize "..sizes.mapchunk.in_mapblocks..".")

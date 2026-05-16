@@ -246,7 +246,7 @@ local function build_purge_event(reason, removed_key_count, old_db_version, old_
         new_db_version = ms.database.stored_version(),
         old_chunksize = old_chunksize,
         new_chunksize = ms.database.chunksize(),
-        gametime = core.get_gametime(),
+        gametime = ms.get_gametime(),
     }
 end
 

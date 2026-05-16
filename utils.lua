@@ -27,3 +27,34 @@ function ms.unpack_args(...)
     end
     return args
 end
+
+
+-- scan env_meta.txt to get gametime during startup, when core func won't work
+local startup_time
+local wpath = minetest.get_worldpath()
+local env = io.open(wpath.."/env_meta.txt", "r")
+
+while true do
+    if not env then break end
+    local line = env:read()
+    if not line then break end
+    if string.match(line, "game_time") then
+        local time = string.gsub(line, "game_time = ", "")
+        startup_time = tonumber(time) -- done in two steps for luanti reasons
+        break
+    end
+end
+env:close()
+
+function ms.get_gametime()
+    if startup_time then return startup_time
+    else return core.get_gametime()
+    end
+end
+
+-- Clear the variable after startup is done, as core.get_gametime() works now
+
+if core.after then -- core.after is nil if we don't check it?! What the heck?
+    core.after(1, function() startup_time = nil end)
+end
+-- core.after(1, function() startup_time = nil end) -- Errors out here

@@ -54,7 +54,7 @@ function label.new(tag)
     check_tag(tag)
     local l = {}
     l.name = tag
-    l.timestamp = core.get_gametime()
+    l.timestamp = ms.get_gametime()
     return setmetatable(l, label)
 end
 
@@ -75,13 +75,13 @@ end
 
 -- Updates the label's timestamp to the
 function label:refresh_timestamp()
-    self.timestamp = core.get_gametime()
+    self.timestamp = ms.get_gametime()
 end
 
 -- Gets the elapsed time since the label had it's timestamp changed
 -- (creation/modification).
 function label:elapsed_time()
-    return core.get_gametime() - self.timestamp
+    return ms.get_gametime() - self.timestamp
 end
 
 -- Returns a short formatted note for the label (its name and

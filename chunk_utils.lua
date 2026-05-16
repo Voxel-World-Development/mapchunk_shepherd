@@ -175,7 +175,7 @@ end
 -- hash: Mapchunk hash to save time for.
 function ms.save_time(hash)
     check_mapgen_env("save_time")
-    local time = core.get_gametime()
+    local time = ms.get_gametime()
     mod_storage:set_int(hash.."_time", time)
 end
 
@@ -191,7 +191,7 @@ end
 -- Returns: Number of game seconds since last change.
 function ms.time_since_last_change(hash)
     check_mapgen_env("time_since_last_change")
-    local current_time = core.get_gametime()
+    local current_time = ms.get_gametime()
     return current_time - mod_storage:get_int(hash.."_time")
 end
 

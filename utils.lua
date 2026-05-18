@@ -34,8 +34,7 @@ local startup_time
 local wpath = minetest.get_worldpath()
 local env = io.open(wpath.."/env_meta.txt", "r")
 
-while true do
-    if not env then break end
+while env do
     local line = env:read()
     if not line then break end
     if string.match(line, "game_time") then
@@ -44,7 +43,7 @@ while true do
         break
     end
 end
-env:close()
+if env then env:close() end
 
 function ms.get_gametime()
     if startup_time then return startup_time

@@ -81,10 +81,16 @@ function ms.create_biome_finder(args)
     local added_labels = args.add_labels or {}
     local removed_labels = args.remove_labels or {}
     table.insert(
-        biome_finders, 
+        biome_finders,
         function(hash, mapgen_args)
             local vm, minp, maxp, blockseed = unpack(mapgen_args)
             local biomemap = core.get_mapgen_object("biomemap")
+
+            -- Custom mapgens may not provide a native biome map.
+            if not biomemap then
+                return {}, {}
+            end
+
             local present_biomes = {}
             for i = 1, #biomemap do
                 present_biomes[biomemap[i]] = true
